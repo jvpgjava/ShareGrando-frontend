@@ -16,9 +16,10 @@ import { LivekitService } from '../../livekit/livekit.service';
 import { ToastService } from '../../core/toast.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BrandFooterComponent } from '../../brand-footer.component';
+import { GamePadComponent } from './game-pad.component';
 @Component({
   standalone: true,
-  imports: [FormsModule, BrandFooterComponent],
+  imports: [FormsModule, BrandFooterComponent, GamePadComponent],
   templateUrl: './viewer.component.html',
   styleUrls: ['./viewer.component.scss'],
 })
@@ -89,7 +90,7 @@ export class ViewerComponent implements OnInit, OnDestroy {
             return;
           }
           this.lk
-            .connectViewer(t.livekitUrl, t.token, video, audio)
+            .connectViewer(t.livekitUrl, t.token, video, audio, this.session()?.gameMode)
             .then(() => {
               this.joined.set(true);
               this.busy.set(false);

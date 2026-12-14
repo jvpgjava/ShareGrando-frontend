@@ -46,6 +46,7 @@ export class PublisherComponent implements OnInit, OnDestroy {
   fps = 30;
   systemAudio = true;
   microphone = true;
+  gameMode = false;
   private timer?: number;
   private started = Date.now();
   elapsed = signal('00:00');
@@ -71,6 +72,7 @@ export class PublisherComponent implements OnInit, OnDestroy {
     this.api.session(this.code).subscribe({
       next: (s) => {
         this.title.set(s.title);
+        this.gameMode = s.gameMode;
         this.loading.set(false);
         if (s.status === 'ENDED') this.ended.set(true);
       },
@@ -101,6 +103,7 @@ export class PublisherComponent implements OnInit, OnDestroy {
         fps: this.fps,
         systemAudio: this.systemAudio,
         microphone: this.microphone,
+        gameMode: this.gameMode,
       });
       await new Promise<void>((resolve, reject) =>
         this.api
@@ -147,6 +150,7 @@ export class PublisherComponent implements OnInit, OnDestroy {
     }
   }
   endSession() {
+    this.lk.game()?.stop();
     this.previousFocus = document.activeElement as HTMLElement;
     this.confirmEnd.set(true);
     setTimeout(() => {
@@ -179,6 +183,7 @@ export class PublisherComponent implements OnInit, OnDestroy {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.confirmEnd()) this.cancelEnd();
+    else this.lk.game()?.stop();
   }
   private restoreFocus(): void {
     this.previousFocus?.focus();

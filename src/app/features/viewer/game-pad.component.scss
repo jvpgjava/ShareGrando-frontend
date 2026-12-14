@@ -1,0 +1,73 @@
+:host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.turn {
+  pointer-events: auto;
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  max-width: min(90%, 400px);
+  gap: 8px;
+}
+.turn span, button {
+  border-radius: 12px;
+  font-size: 0.875rem;
+  background: var(--control-bg);
+  color: var(--on-player);
+  padding: 9px 12px;
+}
+button {
+  font-weight: 650;
+  border: 1px solid var(--control-border);
+}
+.turn button {
+  background: var(--action);
+}
+.pads {
+  position: absolute;
+  bottom: 98px;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.pad {
+  --size: clamp(40px, 12vw, 52px);
+  display: grid;
+  grid-template-columns: repeat(3, var(--size));
+  grid-template-rows: repeat(3, var(--size));
+}
+.key {
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  font-size: 1.1rem;
+  padding: 0;
+  opacity: .8;
+}
+.key:nth-child(1) { grid-area: 1 / 2; }
+.key:nth-child(2) { grid-area: 2 / 1; }
+.key:nth-child(3) { grid-area: 3 / 2; }
+.key:nth-child(4) { grid-area: 2 / 3; }
+.pressed {
+  background: var(--action);
+  border-color: var(--accent);
+  opacity: 1;
+}
+@media (max-width: 700px) {
+  .turn { top: 50px; right: 8px; }
+  .pads { bottom: 72px; }
+}
+@media (max-height: 480px) {
+  .pad { --size: 40px; }
+  .pads { bottom: 70px; }
+  .turn { top: 8px; }
+  .turn .hint { display: none; }
+}

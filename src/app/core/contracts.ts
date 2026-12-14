@@ -27,6 +27,7 @@ export interface SessionCreated extends SessionSummary {
 }
 
 export interface PublicSession {
+  gameMode: boolean;
   code: string;
   title: string;
   status: SessionStatus;

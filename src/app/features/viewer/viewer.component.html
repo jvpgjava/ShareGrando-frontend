@@ -22,7 +22,7 @@
     </section>
   } @else if (!joined()) {
     <section class="join card">
-      <p class="eyebrow">TRANSMISSÃO AO VIVO</p>
+      <p class="eyebrow">{{ session()?.gameMode ? 'MODO GAME' : 'TRANSMISSÃO AO VIVO' }}</p>
       <h1>{{ session()?.title }}</h1>
       <p class="muted">
         {{ session()?.publisherName || 'O apresentador' }} compartilhará a tela nesta sala.
@@ -105,6 +105,11 @@
       </div>
       @if (reconnecting()) {
         <div class="reconnect">Reconectando à transmissão…</div>
+      }
+      @if (lk.game(); as game) {
+        @if (lk.hasVideo() && lk.connectionState() === 'connected') {
+          <jay-game-pad [game]="game" />
+        }
       }
     </section>
   }

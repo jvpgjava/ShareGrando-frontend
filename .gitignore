@@ -3,3 +3,6 @@ dist/
 .angular/
 coverage/
 .idea/
+game-host/bin/
+game-host/obj/
+public/JayshareGame.exe

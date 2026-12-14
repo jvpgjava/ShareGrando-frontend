@@ -1,4 +1,5 @@
 import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { GameSession } from './game-session';
 import {
   AudioPresets,
   ConnectionState,
@@ -22,6 +23,7 @@ export type QualityPreset = '720p' | '1080p' | 'native';
 
 @Injectable({ providedIn: 'root' })
 export class LivekitService {
+  readonly game = signal<GameSession | null>(null);
   readonly connectionState = signal<ConnectionState>(ConnectionState.Disconnected);
 
   readonly participantsCount = signal(0);
@@ -74,6 +76,7 @@ export class LivekitService {
       fps: number;
       systemAudio: boolean;
       microphone: boolean;
+      gameMode: boolean;
     },
   ): Promise<void> {
     await this.disconnect();
@@ -112,7 +115,7 @@ export class LivekitService {
               autoGainControl: false,
             }
           : false,
-        contentHint: 'detail',
+        contentHint: options.gameMode ? 'motion' : 'detail',
         resolution: { width, height, frameRate: options.fps },
         video: true,
       },
@@ -127,6 +130,7 @@ export class LivekitService {
     if (!publication) {
       throw new Error('O navegador não iniciou a captura de tela.');
     }
+    if (options.gameMode && this.room === room) this.game.set(new GameSession(room, true));
 
     const tracks = room.localParticipant.getTrackPublications();
 
@@ -152,6 +156,7 @@ export class LivekitService {
     token: string,
     video: HTMLVideoElement,
     audio: HTMLElement,
+    gameMode = false,
   ): Promise<void> {
     await this.disconnect();
 
@@ -183,6 +188,7 @@ export class LivekitService {
       );
 
       this.updateFlags();
+      if (!this.hasVideo()) this.game()?.stop();
     });
 
     room.on(RoomEvent.ParticipantConnected, () => this.updateCount());
@@ -219,6 +225,7 @@ export class LivekitService {
 
     await room.connect(url, token);
 
+    if (gameMode && this.room === room) this.game.set(new GameSession(room, false));
     this.updateCount();
 
     for (const participant of room.remoteParticipants.values()) {
@@ -246,6 +253,7 @@ export class LivekitService {
 
     room.on(RoomEvent.ConnectionStateChanged, (state) => {
       this.connectionState.set(state);
+      if (state === ConnectionState.Disconnected) this.resetGame();
     });
 
     room.on(RoomEvent.ParticipantConnected, () => this.updateCount());
@@ -360,6 +368,7 @@ export class LivekitService {
   }
 
   async stopSharing(): Promise<void> {
+    this.resetGame();
     if (!this.room) {
       return;
     }
@@ -376,6 +385,7 @@ export class LivekitService {
   }
 
   async disconnect(): Promise<void> {
+    this.resetGame();
     if (this.screenStopped) {
       this.screenStopped();
 
@@ -425,5 +435,10 @@ export class LivekitService {
     this.remotePublications.set([]);
 
     this.presenterEnded.set(false);
+  }
+
+  private resetGame(): void {
+    this.game()?.destroy();
+    this.game.set(null);
   }
 }

@@ -26,6 +26,13 @@
         <p class="muted">Escolha como deseja compartilhar sua tela.</p>
       </section>
       <section class="card prep">
+        @if (gameMode) {
+          <aside class="game-panel">
+            <strong>Modo game</strong>
+            <p>Abra o app no Windows e compartilhe a janela do jogo. Quando alguém pedir o controle, você escolhe se aceita.</p>
+            <a href="/JayshareGame.exe" download>Baixar Jayshare Game para Windows x64</a>
+          </aside>
+        }
         @if (incompatible) {
           <div class="warning">
             <strong>Compatibilidade limitada para áudio.</strong>
@@ -76,10 +83,39 @@
         </p>
       </section>
       <section class="card live">
-        <div class="preview">
-          <div class="screen-icon">▣</div>
-          <p>Compartilhamento ativo</p>
-        </div>
+        @if (lk.game(); as game) {
+          <section class="game-panel" aria-live="polite">
+            <strong>Modo game</strong>
+            @if (game.peer(); as peer) {
+              <p><bdi>{{ peer.name }}</bdi> · #{{ game.playerId }}</p>
+              @switch (game.phase()) {
+                @case ('pending') {
+                  <p>Quer jogar com as setas e Z, X, C e V. Confira o código com seu amigo.</p>
+                  <div class="row">
+                    <button class="btn primary" (click)="game.approve()">Passar controle</button>
+                    <button class="btn" (click)="game.stop()">Recusar</button>
+                  </div>
+                }
+                @case ('pairing') {
+                  <p>No Jayshare Game, selecione a janela e confirme. Depois volte ao jogo.</p>
+                  <button class="btn" (click)="game.stop()">Cancelar</button>
+                }
+                @case ('playing') {
+                  <p>Controle compartilhado. Pressione F8 para retomar a qualquer momento.</p>
+                  <button class="btn danger" (click)="game.stop()">Retomar controle</button>
+                }
+              }
+            } @else {
+              <p>{{ game.notice() || 'Seus espectadores podem pedir o controle. Você decide quem joga.' }}</p>
+              <a href="/JayshareGame.exe" download>Baixar Jayshare Game para Windows x64</a>
+            }
+          </section>
+        } @else {
+          <div class="preview">
+            <div class="screen-icon">▣</div>
+            <p>Compartilhamento ativo</p>
+          </div>
+        }
         <div class="room-code">
           <span>Código da sala</span>
           <strong>{{ code }}</strong>

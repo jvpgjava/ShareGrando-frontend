@@ -6,8 +6,8 @@ import { LivekitToken, PublicSession, SessionCreated } from './contracts';
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  create(title: string, pin: string | null) {
-    return this.http.post<SessionCreated>('/api/sessions', { title, pin });
+  create(title: string, pin: string | null, gameMode = false) {
+    return this.http.post<SessionCreated>('/api/sessions', { title, pin, gameMode });
   }
 
   session(code: string) {

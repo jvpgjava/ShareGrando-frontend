@@ -10,6 +10,18 @@ Aplicação Angular standalone para criar salas sem login, transmitir tela em `/
 
 A configuração Angular encaminha `/api` para `http://localhost:8080` pelo `proxy.conf.json`.
 
+## Modo game
+
+1. Para desenvolvimento, use o SDK .NET 10 e rode `dotnet publish game-host/JayshareGame.csproj -c Release` antes do Angular. O executável para Windows x64 vai para `public/JayshareGame.exe`. O Jenkins executa essa etapa automaticamente.
+2. Marque **Modo game** ao criar a sala. Abra o Jayshare Game no PC que transmite, inicie o jogo em janela e compartilhe a janela do jogo.
+3. O espectador clica em **Pedir controle**. Confira com ele o identificador de seis caracteres, clique em **Passar controle** e permita a conexão local se o navegador solicitar.
+4. No app, selecione a mesma janela, clique em **Liberar controle** e volte ao jogo. Apenas um espectador pode jogar por vez. O pedido expira em um minuto.
+5. Para retomar, pressione **F8**, mude de janela ou clique em **Retomar controle**. O espectador pode devolver com **Esc**.
+
+As setas, WASD, o direcional de um controle padrão e os botões na tela controlam as setas do jogo. As quatro ações correspondem a **Z, X, C e V**. Configure o jogo para essas teclas. Jogos que exigem entrada bruta ou um controle físico podem ignorar mensagens de teclado do Windows.
+
+O app recebe comandos em `127.0.0.1:17642` do site do Jayshare ou do Angular local na porta 4200. A janela de destino é escolhida no Windows. O app fecha o acesso ao perder a conexão e libera as teclas após 400 ms sem atualizações.
+
 ## Produção
 
 `npm run build` gera os arquivos em `dist/jayshare/browser`. Sirva essa pasta pelo Nginx, habilite fallback para `index.html` e encaminhe `/api` para o Spring Boot. Os clientes conectam diretamente à URL LiveKit dos tokens; essa URL precisa ser pública e usar WSS em produção.

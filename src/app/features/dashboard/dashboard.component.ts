@@ -18,7 +18,7 @@ import { BrandFooterComponent } from '../../brand-footer.component';
 
         <div class="page-heading">
           <h1>Criar sala de transmissão</h1>
-          <p class="sub">Configure os detalhes e compartilhe sua tela com a equipe.</p>
+          <p class="sub">Compartilhe sua tela ou jogue com amigos.</p>
         </div>
 
         <form class="create-card" (ngSubmit)="create()">
@@ -54,6 +54,12 @@ import { BrandFooterComponent } from '../../brand-footer.component';
             </label>
             <p class="pin-help">Envie o PIN aos espectadores junto com o link.</p>
           }
+          <label class="pin-toggle game-option">
+            <input name="gameMode" type="checkbox" [(ngModel)]="gameMode" />
+            <span>Modo game
+              <small>Passe o controle do jogo para um amigo. Quem transmite precisa do app para Windows.</small>
+            </span>
+          </label>
           <button class="btn primary create" [disabled]="busy()">
             {{ busy() ? 'Criando sala…' : 'Criar sala' }}
             <span aria-hidden="true">→</span>
@@ -81,6 +87,7 @@ export class DashboardComponent {
   title = '';
 
   pinEnabled = false;
+  gameMode = false;
 
   pin = '';
 
@@ -101,7 +108,7 @@ export class DashboardComponent {
 
     this.busy.set(true);
 
-    this.api.create(this.title.trim(), this.pinEnabled ? this.pin : null).subscribe({
+    this.api.create(this.title.trim(), this.pinEnabled ? this.pin : null, this.gameMode).subscribe({
       next: (session) => {
         sessionStorage.setItem(`jayshare.publisher.${session.code}`, session.publisherSecret);
 

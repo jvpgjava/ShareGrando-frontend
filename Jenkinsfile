@@ -20,6 +20,28 @@ pipeline {
       }
     }
 
+    stage('Build Windows game controller') {
+      steps {
+        sh '''
+          set -eu
+          export DOTNET_CLI_TELEMETRY_OPTOUT=1
+          export DOTNET_GENERATE_ASPNET_CERTIFICATE=false
+          if ! dotnet --list-sdks 2>/dev/null | grep -q '^10[.]'; then
+            export DOTNET_ROOT="$HOME/.cache/jayshare/dotnet"
+            if [ ! -x "$DOTNET_ROOT/dotnet" ]; then
+              installer=$(mktemp)
+              trap 'rm -f -- "$installer"' EXIT
+              curl -fsSL --retry 2 https://dot.net/v1/dotnet-install.sh -o "$installer"
+              bash "$installer" --channel 10.0 --install-dir "$DOTNET_ROOT" --no-path
+            fi
+            export PATH="$DOTNET_ROOT:$PATH"
+          fi
+          dotnet publish game-host/JayshareGame.csproj -c Release
+          test -s public/JayshareGame.exe
+        '''
+      }
+    }
+
     stage('Validate and build') {
       steps {
         sh '''

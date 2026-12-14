@@ -89,6 +89,7 @@
   place-items: center;
   min-height: 0;
   background: var(--black);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 .player video {
   width: 100%;
@@ -260,5 +261,14 @@
   }
   .vol input {
     width: 72px;
+  }
+}
+@media (max-height: 480px) {
+  .watch:has(jay-game-pad) {
+    min-height: 0;
+  }
+  .watch:has(jay-game-pad) .bar,
+  .player:has(jay-game-pad) .state {
+    display: none;
   }
 }

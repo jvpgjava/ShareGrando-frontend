@@ -84,6 +84,21 @@
 .live-label {
   color: var(--success);
 }
+.game-panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(120deg, var(--panel), var(--input-bg));
+  overflow-wrap: anywhere;
+}
+.game-panel strong {
+  color: var(--accent-strong);
+  font-size: 1.15rem;
+}
+.game-panel p {
+  margin: 6px 0 12px;
+  color: var(--text);
+}
 .live {
   max-width: 760px;
   margin: 0 auto;
