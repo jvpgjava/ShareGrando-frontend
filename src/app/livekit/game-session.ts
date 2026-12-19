@@ -16,9 +16,11 @@ type Phase = 'idle' | 'pending' | 'pairing' | 'playing';
 export type WindowInput =
   | { kind: 'pointer'; x: number; y: number; buttons: number; scroll: number }
   | { kind: 'key'; key: number; down: boolean }
-  | { kind: 'text'; char: number };
+  | { kind: 'text'; char: number }
+  | { kind: 'release' };
 
-type Message = { type: 'request' | 'preparing' | 'stop' | 'ack'; request: string }
+type Message = { type: 'request' | 'preparing' | 'ack' | 'pause' | 'resume'; request: string }
+  | { type: 'stop'; request: string; notice?: string }
   | { type: 'grant'; request: string; windowControl: boolean }
   | { type: 'window'; request: string; seq: number; input: WindowInput }
   | { type: 'state'; request: string; seq: number; buttons: number };
@@ -28,6 +30,7 @@ function inRange(value: unknown, min: number, max: number): boolean {
 }
 
 function windowPacket(input: WindowInput): Uint8Array {
+  if (input.kind === 'release') return Uint8Array.of(4, 0);
   if (input.kind === 'pointer') {
     return Uint8Array.of(1, input.x >> 8, input.x, input.y >> 8, input.y, input.buttons, input.scroll);
   }
@@ -37,7 +40,7 @@ function windowPacket(input: WindowInput): Uint8Array {
 }
 
 function decode(payload: Uint8Array): Message | null {
-  if (payload.length > 256) return null;
+  if (payload.length > 512) return null;
   try {
     const msg = JSON.parse(decoder.decode(payload));
     if (typeof msg?.request !== 'string' || !/^[a-f0-9-]{36}$/.test(msg.request)) return null;
@@ -48,6 +51,7 @@ function decode(payload: Uint8Array): Message | null {
     if (msg.type === 'window') {
       const command = msg.input;
       if (!Number.isSafeInteger(msg.seq) || msg.seq <= 0) return null;
+      if (command?.kind === 'release') return msg;
       if (command?.kind === 'pointer' && inRange(command.x, 0, 10000) &&
           inRange(command.y, 0, 10000) && inRange(command.buttons, 0, 7) &&
           inRange(command.scroll, -3, 3)) return msg;
@@ -57,7 +61,11 @@ function decode(payload: Uint8Array): Message | null {
       return null;
     }
     if (msg.type === 'grant') return { ...msg, windowControl: msg.windowControl === true };
-    return ['request', 'preparing', 'stop', 'ack'].includes(msg.type) ? msg : null;
+    if (msg.type === 'stop') {
+      const notice = typeof msg.notice === 'string' ? msg.notice.slice(0, 160) : undefined;
+      return { type: 'stop', request: msg.request, notice };
+    }
+    return ['request', 'preparing', 'ack', 'pause', 'resume'].includes(msg.type) ? msg : null;
   } catch {
     return null;
   }
@@ -70,6 +78,7 @@ export class GameSession {
   readonly buttons = signal(0);
   readonly setup = signal<'connecting' | 'offered' | 'approved'>('connecting');
   readonly windowControl = signal(false);
+  readonly paused = signal(false);
   private bridge?: WebSocket;
   private timeout?: number;
   private heartbeat?: number;
@@ -120,7 +129,7 @@ export class GameSession {
     this.setup.set('connecting');
     this.expireAfter(15000, 'Não conectou ao app. Abra a versão atual do Jayshare Game neste PC e permita o acesso à rede local.');
     try {
-      const bridge = new WebSocket('ws://127.0.0.1:17642/game/v3');
+      const bridge = new WebSocket('ws://127.0.0.1:17642/game/v4');
       this.bridge = bridge;
       bridge.onopen = () => {
         if (this.bridge === bridge) {
@@ -130,7 +139,14 @@ export class GameSession {
         }
       };
       bridge.onmessage = (event) => {
-        if (this.bridge !== bridge || this.phase() !== 'pairing') return;
+        if (this.bridge !== bridge) return;
+        if (this.phase() === 'playing' && (event.data === 'paused' || event.data === 'resumed')) {
+          const paused = event.data === 'paused';
+          this.paused.set(paused);
+          this.send(peer, { type: paused ? 'pause' : 'resume', request: peer.request });
+          return;
+        }
+        if (this.phase() !== 'pairing') return;
         if (event.data === 'offered' && this.setup() === 'connecting') {
           this.setup.set('offered');
           this.expireAfter(60000, 'O pedido expirou. Selecione e confirme a janela no Jayshare Game.');
@@ -146,13 +162,15 @@ export class GameSession {
       bridge.onclose = (event) => {
         if (this.bridge !== bridge) return;
         if (event.code === 4001) {
-          this.stop('Controle retomado porque a janela do jogo saiu de foco.');
+          this.stop('A janela do jogo foi fechada ou ficou fora de foco por mais de 20 segundos.');
         } else if (event.code === 4002) {
           this.stop('O Windows bloqueou o comando. Abra o jogo sem executar como administrador.');
         } else if (event.code === 4003) {
           this.stop(this.phase() === 'playing'
             ? 'O convidado parou de enviar comandos.'
             : 'O jogo não ficou em primeiro plano a tempo.');
+        } else if (event.code === 1011) {
+          this.stop('O aplicativo Windows encontrou um erro ao aplicar o comando.');
         } else if (this.phase() === 'pairing' && this.setup() === 'connecting') {
           this.stop('Abra a versão atual do Jayshare Game neste PC e permita o acesso à rede local no navegador.');
         } else {
@@ -188,7 +206,8 @@ export class GameSession {
     }
     if (!peer || peer.identity !== sender.identity || peer.request !== msg.request) return;
     if (msg.type === 'stop') {
-      this.stop(this.phase() === 'playing' ? 'Controle devolvido.' : 'Pedido encerrado.', false);
+      this.stop((!this.host && msg.notice) ||
+        (this.phase() === 'playing' ? 'Controle devolvido.' : 'Pedido encerrado.'), false);
     } else if (!this.host && msg.type === 'preparing' && this.phase() === 'pending') {
       this.phase.set('pairing');
       this.expireAfter(65000, 'O anfitrião não abriu o jogo a tempo.');
@@ -197,6 +216,10 @@ export class GameSession {
       this.play();
     } else if (this.phase() === 'playing') {
       if (!this.host && msg.type === 'ack') this.lastPacket = performance.now();
+      if (!this.host && (msg.type === 'pause' || msg.type === 'resume')) {
+        this.paused.set(msg.type === 'pause');
+        this.buttons.set(0);
+      }
       if (this.host && (msg.type === 'state' || (msg.type === 'window' && this.windowControl())) &&
           msg.seq > this.seq &&
           this.bridge?.readyState === WebSocket.OPEN) {
@@ -222,7 +245,7 @@ export class GameSession {
     this.lastAck = 0;
     this.lastPacket = performance.now();
     this.heartbeat = window.setInterval(() => {
-      if (performance.now() - this.lastPacket > 3000) {
+      if (performance.now() - this.lastPacket > 12000) {
         this.stop('A conexão do controle caiu.');
       } else if (!this.host) {
         this.sendButtons();
@@ -232,14 +255,15 @@ export class GameSession {
   }
 
   setButtons(buttons: number): void {
-    if (this.host || this.phase() !== 'playing' || this.buttons() === buttons) return;
+    if (this.host || this.phase() !== 'playing' || this.paused() || this.buttons() === buttons) return;
     this.buttons.set(buttons);
     this.sendButtons();
   }
 
   sendWindowInput(input: WindowInput): void {
     const peer = this.peer();
-    if (this.host || !peer || this.phase() !== 'playing' || !this.windowControl()) return;
+    if (this.host || !peer || this.phase() !== 'playing' || !this.windowControl() ||
+        (this.paused() && input.kind !== 'release')) return;
     this.send(peer, { type: 'window', request: peer.request, seq: ++this.seq, input });
   }
 
@@ -267,9 +291,12 @@ export class GameSession {
     window.clearInterval(this.heartbeat);
     this.buttons.set(0);
     this.windowControl.set(false);
+    this.paused.set(false);
     this.bridge?.close();
     this.bridge = undefined;
-    if (peer && notify) this.send(peer, { type: 'stop', request: peer.request });
+    if (peer && notify) {
+      this.send(peer, { type: 'stop', request: peer.request, notice: this.host ? message : undefined });
+    }
   }
 
   private readonly departed = (participant: RemoteParticipant) => {

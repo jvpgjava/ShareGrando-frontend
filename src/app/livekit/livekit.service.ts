@@ -191,7 +191,16 @@ export class LivekitService {
       );
 
       this.updateFlags();
-      if (!this.hasVideo()) this.game()?.stop();
+      if (!this.hasVideo()) {
+        this.game()?.setButtons(0);
+        this.game()?.sendWindowInput({ kind: 'release' });
+      }
+    });
+
+    room.on(RoomEvent.TrackUnpublished, (publication, participant) => {
+      if (participant.identity === 'publisher' && publication.source === Track.Source.ScreenShare) {
+        this.game()?.stop('O anfitrião parou de compartilhar a janela.');
+      }
     });
 
     room.on(RoomEvent.ParticipantConnected, () => this.updateCount());

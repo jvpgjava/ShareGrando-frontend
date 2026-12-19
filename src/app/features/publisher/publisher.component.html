@@ -30,7 +30,7 @@
           <aside class="game-panel">
             <strong>Modo game</strong>
             <p>Abra o app no Windows e escolha <strong>Janela</strong> ao iniciar a captura para liberar mouse e teclado.</p>
-            <a href="/JayshareGame.jar?v=3" download>Baixar Jayshare Game para Windows</a>
+            <a href="/JayshareGame.jar?v=4" download>Baixar Jayshare Game para Windows</a>
             <p>Com Java 21 ou superior, abra o arquivo ou execute <code>java -jar JayshareGame.jar</code>.</p>
           </aside>
         }
@@ -112,13 +112,13 @@
                   <button class="btn" (click)="game.stop()">Cancelar</button>
                 }
                 @case ('playing') {
-                  <p>Controle compartilhado. Pressione F8 para retomar a qualquer momento.</p>
+                  <p>{{ game.paused() ? 'Controle pausado. Volte à janela selecionada para continuar.' : 'Controle compartilhado. Pressione F8 para retomar a qualquer momento.' }}</p>
                   <button class="btn danger" (click)="game.stop()">Retomar controle</button>
                 }
               }
             } @else {
               <p>{{ game.notice() || 'Seus espectadores podem pedir o controle. Você decide quem joga.' }}</p>
-              <a href="/JayshareGame.jar?v=3" download>Baixar versão atual do Jayshare Game</a>
+              <a href="/JayshareGame.jar?v=4" download>Baixar versão atual do Jayshare Game</a>
             }
           </section>
         } @else {

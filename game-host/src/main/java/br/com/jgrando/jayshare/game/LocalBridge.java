@@ -49,7 +49,7 @@ final class LocalBridge extends WebSocketServer {
     ) throws InvalidDataException {
         if (!ORIGINS.contains(request.getFieldValue("Origin"))
             || !request.getFieldValue("Host").equals(HOST + ":" + PORT)
-            || !request.getResourceDescriptor().equals("/game/v3")) {
+            || !request.getResourceDescriptor().equals("/game/v4")) {
             throw new InvalidDataException(1008, "Origem inválida");
         }
         return super.onWebsocketHandshakeReceivedAsServer(socket, draft, request);

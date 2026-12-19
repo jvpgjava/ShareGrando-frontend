@@ -121,4 +121,29 @@ describe('GameSession', () => {
     expect(game.phase()).toBe('idle');
     game.destroy();
   }));
+
+  it('pauses input without ending the turn and resumes after the host returns', () => {
+    const { game, receive, publishData } = setup(false);
+    game.request();
+    const id = game.peer()!.request;
+    receive(host, { type: 'preparing', request: id });
+    receive(host, { type: 'grant', request: id, windowControl: true });
+    game.setButtons(1);
+    receive(host, { type: 'pause', request: id });
+    expect(game.phase()).toBe('playing');
+    expect(game.paused()).toBeTrue();
+    expect(game.buttons()).toBe(0);
+    publishData.calls.reset();
+    game.sendWindowInput({ kind: 'key', key: 65, down: true });
+    expect(publishData).not.toHaveBeenCalled();
+    game.sendWindowInput({ kind: 'release' });
+    expect(publishData).toHaveBeenCalledTimes(1);
+    receive(host, { type: 'resume', request: id });
+    game.sendWindowInput({ kind: 'key', key: 65, down: true });
+    expect(publishData).toHaveBeenCalledTimes(2);
+    receive(host, { type: 'stop', request: id, notice: 'A janela foi fechada.' });
+    expect(game.phase()).toBe('idle');
+    expect(game.notice()).toBe('A janela foi fechada.');
+    game.destroy();
+  });
 });

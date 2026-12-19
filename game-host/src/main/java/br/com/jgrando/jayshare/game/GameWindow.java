@@ -69,7 +69,11 @@ final class GameWindow {
     }
 
     boolean focused() {
-        return window.equals(WINDOWS.GetForegroundWindow()) && owner(window) == process;
+        return window.equals(WINDOWS.GetForegroundWindow()) && available();
+    }
+
+    boolean available() {
+        return owner(window) == process;
     }
 
     WindowControls windowControls() {

@@ -16,7 +16,9 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
       @switch (session.phase()) {
         @case ('idle') {
           @if (session.notice()) { <span>{{ session.notice() }}</span> }
-          <button (click)="session.request()">Pedir controle</button>
+          @if (videoAvailable()) {
+            <button (click)="session.request()">Pedir controle</button>
+          }
         }
         @case ('pending') {
           <span>Pedido #{{ session.playerId }} · Aguardando</span>
@@ -27,7 +29,11 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
           <button (click)="session.stop()">Cancelar</button>
         }
         @case ('playing') {
-          <span class="hint">{{ session.windowControl() ? 'Clique no vídeo para usar mouse e teclado' : 'Setas ou WASD · Z X C V' }}</span>
+          @if (session.paused()) {
+            <span>Controle pausado. Aguardando a janela do anfitrião.</span>
+          } @else {
+            <span class="hint">{{ session.windowControl() ? 'Clique no vídeo para usar mouse e teclado' : 'Setas ou WASD · Z X C V' }}</span>
+          }
           <button (click)="session.stop()">Devolver <kbd>Esc</kbd></button>
         }
       }
@@ -53,6 +59,7 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
 })
 export class GamePadComponent implements OnDestroy {
   readonly game = input.required<GameSession>();
+  readonly videoAvailable = input.required<boolean>();
   readonly groups = [[0, 1, 2, 3], [7, 6, 4, 5]];
   readonly captions = ['↑', '←', '↓', '→', 'Z', 'X', 'C', 'V'];
   readonly labels = ['Cima', 'Esquerda', 'Baixo', 'Direita', 'Z', 'X', 'C', 'V'];
@@ -63,9 +70,11 @@ export class GamePadComponent implements OnDestroy {
   constructor() {
     effect((cleanup) => {
       const session = this.game();
-      if (session.phase() !== 'playing') return;
+      if (session.phase() !== 'playing' || session.paused()) return;
       const poll = () => {
-        const pad = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.mapping === 'standard');
+        const pad = document.hasFocus() && this.videoAvailable()
+          ? Array.from(navigator.getGamepads?.() ?? []).find(p => p?.mapping === 'standard')
+          : undefined;
         let mask = 0;
         if (pad) {
           padButtons.forEach((button, index) => {
@@ -114,7 +123,7 @@ export class GamePadComponent implements OnDestroy {
       this.game().stop();
       return;
     }
-    if (this.game().windowControl()) return;
+    if (this.game().windowControl() || !this.videoAvailable()) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLSelectElement) return;
     const key = Math.max(keys.indexOf(event.code), aliases.indexOf(event.code));
@@ -139,7 +148,10 @@ export class GamePadComponent implements OnDestroy {
 
   @HostListener('window:blur')
   onBlur(): void {
-    if (this.game().phase() === 'playing') this.game().stop('Controle devolvido ao sair da janela.');
+    this.keyboard.clear();
+    this.touches.clear();
+    this.physical = 0;
+    this.game().setButtons(0);
   }
 
   ngOnDestroy(): void {

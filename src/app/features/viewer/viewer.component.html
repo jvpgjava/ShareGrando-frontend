@@ -56,6 +56,7 @@
     <section class="player" [class.window-mode]="lk.game()?.windowControl()" #player>
       <video #video autoplay playsinline
         [jayWindowControl]="lk.game()"
+        [videoAvailable]="lk.hasVideo()"
         [attr.tabindex]="lk.game()?.windowControl() ? 0 : null"
         [attr.aria-label]="lk.game()?.windowControl() ? 'Janela controlável. Esc para devolver.' : null"
       ></video>
@@ -111,8 +112,8 @@
         <div class="reconnect">Reconectando à transmissão…</div>
       }
       @if (lk.game(); as game) {
-        @if (lk.hasVideo() && lk.connectionState() === 'connected') {
-          <jay-game-pad [class.window-mode]="game.windowControl()" [game]="game" />
+        @if (lk.connectionState() === 'connected') {
+          <jay-game-pad [class.window-mode]="game.windowControl()" [game]="game" [videoAvailable]="lk.hasVideo()" />
         }
       }
     </section>

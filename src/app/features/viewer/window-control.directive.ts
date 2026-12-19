@@ -1,4 +1,4 @@
-import { Directive, ElementRef, HostListener, inject, input, OnDestroy } from '@angular/core';
+import { Directive, ElementRef, HostListener, effect, inject, input, OnDestroy } from '@angular/core';
 import { GameSession, WindowInput } from '../../livekit/game-session';
 
 const editingKeys: Readonly<Record<string, number>> = {
@@ -15,15 +15,26 @@ function virtualKey(code: string): number | undefined {
 @Directive({ selector: 'video[jayWindowControl]', standalone: true })
 export class WindowControlDirective implements OnDestroy {
   readonly jayWindowControl = input.required<GameSession | null>();
+  readonly videoAvailable = input.required<boolean>();
   private readonly video = inject(ElementRef<HTMLVideoElement>).nativeElement;
   private point = { x: 0, y: 0 };
   private pending?: WindowInput;
   private frame = 0;
   private readonly keys = new Map<string, number>();
 
+  constructor() {
+    effect(() => {
+      if (this.jayWindowControl()?.paused() || !this.videoAvailable()) {
+        this.releaseControl();
+        this.video.blur();
+      }
+    });
+  }
+
   private active(): GameSession | undefined {
     const game = this.jayWindowControl();
-    return game?.windowControl() && game.phase() === 'playing' ? game : undefined;
+    return game?.windowControl() && game.phase() === 'playing' && !game.paused() && this.videoAvailable()
+      ? game : undefined;
   }
 
   private videoPoint(event: MouseEvent): { x: number; y: number } | undefined {
@@ -127,11 +138,12 @@ export class WindowControlDirective implements OnDestroy {
   }
 
   @HostListener('pointercancel')
+  @HostListener('window:blur')
   @HostListener('blur')
   releaseControl(): void {
     this.cancelMove();
     this.keys.clear();
-    this.active()?.stop('Controle devolvido ao sair do vídeo.');
+    this.jayWindowControl()?.sendWindowInput({ kind: 'release' });
   }
 
   private cancelMove(): void {

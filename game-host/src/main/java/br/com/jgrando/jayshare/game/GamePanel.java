@@ -36,6 +36,7 @@ public final class GamePanel extends JFrame {
     private boolean playing;
     private boolean ready;
     private long lastPacket;
+    private long focusLostAt;
 
     public static void main(String[] args) {
         if (!com.sun.jna.Platform.isWindows()) {
@@ -170,13 +171,10 @@ public final class GamePanel extends JFrame {
                 status.setText("Controle compartilhado. Pressione F8 para retomar.");
                 connection.send("ready");
             }
-        } else if (!target.focused()) {
-            reset(4001, "A janela do jogo saiu de foco. Controle retomado.");
-        } else if (elapsed >= 2000) {
+        } else if (elapsed >= 12000) {
             reset(4003, "O convidado parou de enviar comandos.");
-        } else if (elapsed >= 400) {
-            target.apply(0);
-            if (windowControls != null) windowControls.release();
+        } else if (checkFocus() && elapsed >= 400) {
+            releaseInputs();
         }
     }
 
@@ -190,15 +188,43 @@ public final class GamePanel extends JFrame {
             reset();
             return;
         }
-        if (!target.focused()) {
-            reset(4001, "A janela do jogo saiu de foco. Controle retomado.");
-            return;
-        }
+        lastPacket = System.nanoTime();
+        if (!checkFocus()) return;
         if (!applyCommand(data)) {
             reset(4002, "O Windows bloqueou a tecla. Verifique a janela e as permissões do jogo.");
             return;
         }
-        lastPacket = System.nanoTime();
+    }
+
+    private boolean checkFocus() {
+        if (!target.available()) {
+            reset(4001, "A janela selecionada foi fechada. Controle retomado.");
+            return false;
+        }
+        if (target.focused()) {
+            if (focusLostAt != 0) {
+                focusLostAt = 0;
+                status.setText("Controle compartilhado. Pressione F8 para retomar.");
+                connection.send("resumed");
+                return false;
+            }
+            return true;
+        }
+        long now = System.nanoTime();
+        if (focusLostAt == 0) {
+            focusLostAt = now;
+            releaseInputs();
+            status.setText("Pausado. Volte à mesma janela para continuar.");
+            connection.send("paused");
+        } else if (TimeUnit.NANOSECONDS.toSeconds(now - focusLostAt) >= 20) {
+            reset(4001, "A janela ficou fora de foco por mais de 20 segundos.");
+        }
+        return false;
+    }
+
+    private void releaseInputs() {
+        if (windowControls != null) windowControls.release();
+        if (target != null) target.apply(0);
     }
 
     private boolean applyCommand(byte[] data) {
@@ -217,6 +243,11 @@ public final class GamePanel extends JFrame {
             case 2 -> data.length == 3 && (data[2] == 0 || data[2] == 1)
                 && windowControls.key(Byte.toUnsignedInt(data[1]), data[2] == 1);
             case 3 -> data.length == 3 && windowControls.text(unsignedShort(data, 1));
+            case 4 -> {
+                if (data.length != 2 || data[1] != 0) yield false;
+                releaseInputs();
+                yield true;
+            }
             default -> false;
         };
     }
@@ -237,17 +268,15 @@ public final class GamePanel extends JFrame {
 
     private void reset(int closeCode, String message) {
         timer.stop();
-        if (windowControls != null) windowControls.release();
+        releaseInputs();
         windowControls = null;
-        if (target != null) {
-            target.apply(0);
-        }
         if (connection != null) {
             connection.close(closeCode);
         }
         connection = null;
         target = null;
         playing = false;
+        focusLostAt = 0;
         windows.setSelectedIndex(-1);
         guest.setText("Aguardando um pedido de controle");
         status.setText(message);
