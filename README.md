@@ -12,8 +12,8 @@ A configuração Angular encaminha `/api` para `http://localhost:8080` pelo `pro
 
 ## Modo game
 
-1. Para desenvolvimento, use o SDK .NET 10 e rode `dotnet publish game-host/JayshareGame.csproj -c Release` antes do Angular. O executável para Windows x64 vai para `public/JayshareGame.exe`. O Jenkins executa essa etapa automaticamente.
-2. Marque **Modo game** ao criar a sala. Abra o Jayshare Game no PC que transmite, inicie o jogo em janela e compartilhe a janela do jogo.
+1. Para desenvolvimento, rode `mvn -B -ntp -f game-host/pom.xml clean verify` com JDK 21 ou superior e copie `game-host/target/JayshareGame.jar` para `public/JayshareGame.jar` antes do build Angular. O Jenkins empacota o JAR no Linux com o mesmo Maven usado no backend.
+2. Marque **Modo game** ao criar a sala. Com Java 21 ou superior no PC Windows que transmite, baixe o app e execute `java -jar JayshareGame.jar`. Inicie o jogo em janela e compartilhe essa janela.
 3. O espectador clica em **Pedir controle**. Confira com ele o identificador de seis caracteres, clique em **Passar controle** e permita a conexão local se o navegador solicitar.
 4. No app, selecione a mesma janela, clique em **Liberar controle** e volte ao jogo. Apenas um espectador pode jogar por vez. O pedido expira em um minuto.
 5. Para retomar, pressione **F8**, mude de janela ou clique em **Retomar controle**. O espectador pode devolver com **Esc**.

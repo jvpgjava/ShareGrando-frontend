@@ -5,4 +5,6 @@ coverage/
 .idea/
 game-host/bin/
 game-host/obj/
+game-host/target/
 public/JayshareGame.exe
+public/JayshareGame.jar

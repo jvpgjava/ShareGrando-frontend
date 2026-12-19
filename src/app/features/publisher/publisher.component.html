@@ -30,7 +30,8 @@
           <aside class="game-panel">
             <strong>Modo game</strong>
             <p>Abra o app no Windows e compartilhe a janela do jogo. Quando alguém pedir o controle, você escolhe se aceita.</p>
-            <a href="/JayshareGame.exe" download>Baixar Jayshare Game para Windows x64</a>
+            <a href="/JayshareGame.jar" download>Baixar Jayshare Game para Windows</a>
+            <p>Com Java 21 ou superior, abra o arquivo ou execute <code>java -jar JayshareGame.jar</code>.</p>
           </aside>
         }
         @if (incompatible) {
@@ -107,7 +108,7 @@
               }
             } @else {
               <p>{{ game.notice() || 'Seus espectadores podem pedir o controle. Você decide quem joga.' }}</p>
-              <a href="/JayshareGame.exe" download>Baixar Jayshare Game para Windows x64</a>
+              <a href="/JayshareGame.jar" download>Baixar Jayshare Game para Windows</a>
             }
           </section>
         } @else {
