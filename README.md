@@ -13,14 +13,12 @@ A configuração Angular encaminha `/api` para `http://localhost:8080` pelo `pro
 ## Modo game
 
 1. Para desenvolvimento, rode `mvn -B -ntp -f game-host/pom.xml clean verify` com JDK 21 ou superior e copie `game-host/target/JayshareGame.jar` para `public/JayshareGame.jar` antes do build Angular. O Jenkins empacota o JAR no Linux com o mesmo Maven usado no backend.
-2. Marque **Modo game** ao criar a sala. Com Java 8 ou superior no PC Windows que transmite, baixe o app e execute `java -jar JayshareGame.jar`. Confira **Jayshare Game 4.1** no título da janela do auxiliar. Inicie o jogo em janela e compartilhe essa janela.
+2. Marque **Modo game** ao criar a sala. Com Java 8 ou superior no PC Windows que transmite, baixe o app e execute `java -jar JayshareGame.jar`. Confira **Jayshare Game 5** no título da janela do auxiliar. Para jogos 3D, prefira o modo janela sem bordas.
 3. No outro dispositivo, o espectador clica em **Pedir controle**. Confira com ele o identificador de seis caracteres, clique em **Passar controle** e permita a conexão local se o navegador solicitar.
-4. No app atualizado, selecione a mesma janela, clique em **Liberar controle** e volte ao jogo. O convidado vê os botões quando o jogo estiver em primeiro plano. Apenas um espectador pode jogar por vez.
-5. Para retomar, pressione **F8** ou clique em **Retomar controle**. O espectador pode devolver com **Esc**. Ao trocar de janela, o app solta as teclas e pausa por até 20 segundos. Volte à janela escolhida para continuar.
+4. No app atualizado, selecione a janela do jogo, clique em **Liberar controle** e volte ao jogo. No player, o convidado clica em **Capturar mouse** para controlar a mira. **Esc** solta o mouse no navegador, e **Enviar Esc ao jogo** envia a tecla ao anfitrião.
+5. Para retomar, pressione **F8** ou clique em **Retomar controle**. O espectador pode clicar em **Devolver controle**. Ao trocar de janela, o app solta as teclas e pausa por até 20 segundos. Volte à janela escolhida para continuar.
 
-Ao compartilhar pela opção **Janela**, confirme a mesma janela no app e peça ao convidado para clicar no vídeo. Ele pode mover o ponteiro, clicar, arrastar, rolar e usar o teclado. As teclas do sistema e os atalhos com Ctrl, Alt e Win ficam reservados ao anfitrião. O mouse atua dentro da área interna da janela selecionada enquanto ela estiver em primeiro plano. Alguns jogos em tela cheia ou com captura exclusiva de mouse podem não aceitar esse controle.
-
-Para os controles de jogo, use as setas, WASD e **Z, X, C e V**. O direcional de um controle padrão envia as mesmas teclas. Abra o jogo sem elevação.
+O teclado usa as teclas físicas, incluindo WASD, Espaço, Shift e Ctrl, conforme o mapeamento do jogo. Atalhos do sistema, Alt, Win e F8 ficam reservados ao anfitrião ou ao navegador. Na captura de uma janela, também é possível clicar diretamente no vídeo para mover o ponteiro até uma posição. Com a tela inteira compartilhada, o mouse usa apenas o botão **Capturar mouse** e o aplicativo mantém o controle na janela autorizada. Abra o jogo sem elevação. Alguns jogos podem ignorar os eventos de entrada sintetizados pelo Windows.
 
 O app recebe comandos em `127.0.0.1:17642` do site do Jayshare ou do Angular local na porta 4200. A janela de destino é escolhida no Windows. O app fecha o acesso ao perder a conexão e libera as teclas após 400 ms sem atualizações.
 

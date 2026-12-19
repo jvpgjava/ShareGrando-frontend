@@ -40,7 +40,7 @@ final class LocalBridge extends WebSocketServer {
     ) throws InvalidDataException {
         if (!ORIGINS.contains(request.getFieldValue("Origin"))
             || !request.getFieldValue("Host").equals(HOST + ":" + PORT)
-            || !request.getResourceDescriptor().equals("/game/v4")) {
+            || !request.getResourceDescriptor().equals("/game/v5")) {
             throw new InvalidDataException(1008, "Origem inválida");
         }
         return super.onWebsocketHandshakeReceivedAsServer(socket, draft, request);
@@ -64,16 +64,16 @@ final class LocalBridge extends WebSocketServer {
             String name = offer.path("name").textValue();
             String id = offer.path("id").textValue();
             String room = offer.path("room").textValue();
-            JsonNode windowControl = offer.path("windowControl");
+            JsonNode relativeOnly = offer.path("relativeOnly");
             if (name == null || name.trim().isEmpty() || name.length() > 60
                 || id == null || !id.matches("[0-9A-F]{6}")
                 || room == null || !room.matches("[0-9A-F]{10}")
-                || !windowControl.isBoolean()) {
+                || !relativeOnly.isBoolean()) {
                 socket.close(1008);
                 return;
             }
             String description = "Sala " + room + " · #" + id + " · " + name.replaceAll("[\\p{C}\\p{Z}]", " ");
-            onUi(socket, () -> panel.offer(socket, description, windowControl.booleanValue()));
+            onUi(socket, () -> panel.offer(socket, description, relativeOnly.booleanValue()));
         } catch (JsonProcessingException exception) {
             socket.close(1008);
         }

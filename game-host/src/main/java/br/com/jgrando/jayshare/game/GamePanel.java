@@ -32,7 +32,7 @@ public final class GamePanel extends JFrame {
 
     private GameWindow target;
     private WindowControls windowControls;
-    private boolean windowRequested;
+    private boolean relativeOnly;
     private WebSocket connection;
     private boolean playing;
     private boolean ready;
@@ -52,7 +52,7 @@ public final class GamePanel extends JFrame {
     }
 
     private GamePanel() {
-        super("Jayshare Game 4.1");
+        super("Jayshare Game 5");
         JPanel content = new JPanel(new GridLayout(0, 1, 0, 9));
         content.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         content.setBackground(BACKGROUND);
@@ -128,17 +128,17 @@ public final class GamePanel extends JFrame {
         status.setText("Não foi possível abrir a porta local. Confira se o app já está aberto.");
     }
 
-    void offer(WebSocket socket, String description, boolean windowControl) {
+    void offer(WebSocket socket, String description, boolean relativeOnly) {
         if (connection != null) {
             socket.close(1008);
             return;
         }
         connection = socket;
-        windowRequested = windowControl;
+        this.relativeOnly = relativeOnly;
         loadWindows();
         guest.setText(description);
-        status.setText(windowControl ? "Mouse e teclado. Confirme a mesma janela da captura."
-            : "Teclas do jogo. Confira o código do jogador e a janela.");
+        status.setText(relativeOnly ? "Mouse e teclado. Selecione a janela do jogo que você está mostrando."
+            : "Mouse e teclado. Confirme a mesma janela da captura.");
         lastPacket = System.nanoTime();
         timer.start();
         updateButtons();
@@ -151,7 +151,7 @@ public final class GamePanel extends JFrame {
             return;
         }
         target = game;
-        if (windowRequested) windowControls = game.windowControls();
+        windowControls = game.windowControls();
         status.setText("Volte à janela do jogo para iniciar o controle.");
         updateButtons();
         connection.send("approved");
@@ -233,12 +233,12 @@ public final class GamePanel extends JFrame {
         if (windowControls == null || data.length == 0) return false;
         switch (data[0]) {
             case 1:
-                if (data.length != 7) return false;
+                if (relativeOnly || data.length != 7) return false;
                 int x = unsignedShort(data, 1);
                 int y = unsignedShort(data, 3);
                 int buttons = Byte.toUnsignedInt(data[5]);
                 int scroll = data[6];
-                return x <= 10000 && y <= 10000 && buttons <= 7 && scroll >= -3 && scroll <= 3
+                return x <= 10000 && y <= 10000 && buttons <= 31 && scroll >= -3 && scroll <= 3
                     && windowControls.pointer(x, y, buttons, scroll);
             case 2:
                 return data.length == 3 && (data[2] == 0 || data[2] == 1)
@@ -249,6 +249,14 @@ public final class GamePanel extends JFrame {
                 if (data.length != 2 || data[1] != 0) return false;
                 releaseInputs();
                 return true;
+            case 5:
+                if (data.length != 7) return false;
+                int dx = (short) unsignedShort(data, 1);
+                int dy = (short) unsignedShort(data, 3);
+                int relativeButtons = Byte.toUnsignedInt(data[5]);
+                int wheel = data[6];
+                return Math.abs(dx) <= 512 && Math.abs(dy) <= 512 && relativeButtons <= 31
+                    && Math.abs(wheel) <= 3 && windowControls.relative(dx, dy, relativeButtons, wheel);
             default:
                 return false;
         }

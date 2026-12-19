@@ -48,7 +48,9 @@ describe('GameSession', () => {
     receive(other, state);
     receive(guest, { ...state, request: crypto.randomUUID() });
     receive(guest, { ...state, buttons: 256 });
-    receive(guest, { type: 'window', request, seq: 1, input: { kind: 'key', key: 65, down: true } });
+    receive(guest, {
+      type: 'window', request, seq: 1, input: { kind: 'pointer', x: 5000, y: 5000, buttons: 1, scroll: 0 },
+    });
     expect(socket.send).not.toHaveBeenCalled();
     receive(guest, state);
     receive(guest, { ...state, seq: 1 });
@@ -108,6 +110,28 @@ describe('GameSession', () => {
     receive(guest, { ...pointer, seq: 3 });
     expect(socket.send).toHaveBeenCalledTimes(2);
     expect(socket.close).toHaveBeenCalled();
+    game.destroy();
+  });
+
+  it('forwards Space, W and relative mouse motion for screen capture', () => {
+    const { game, receive } = setup(true);
+    const socket = jasmine.createSpyObj<WebSocket>('local', ['send', 'close']);
+    const socketType = spyOn(window, 'WebSocket').and.returnValue(socket);
+    Object.assign(socketType, { OPEN: 1 });
+    Object.assign(socket, { readyState: 1 });
+    receive(guest, { type: 'request', request });
+    game.approve();
+    for (const data of ['offered', 'approved', 'ready']) {
+      socket.onmessage?.(new MessageEvent('message', { data }));
+    }
+    expect(game.relativeOnly()).toBeTrue();
+    const packet = { type: 'window', request };
+    receive(guest, { ...packet, seq: 1, input: { kind: 'key', key: 32, down: true } });
+    receive(guest, { ...packet, seq: 2, input: { kind: 'key', key: 87, down: true } });
+    receive(guest, { ...packet, seq: 3, input: { kind: 'relative', dx: -30, dy: 50, buttons: 2, scroll: -1 } });
+    expect(socket.send.calls.allArgs()).toEqual([
+      [Uint8Array.of(2, 32, 1)], [Uint8Array.of(2, 87, 1)], [Uint8Array.of(5, 255, 226, 0, 50, 2, 255)],
+    ]);
     game.destroy();
   });
 

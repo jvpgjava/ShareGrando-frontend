@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, effect, input } from '@angular/core';
+import { Component, HostListener, OnDestroy, effect, input, output } from '@angular/core';
 import { GameSession } from '../../livekit/game-session';
 
 // Wire order shared with Jayshare Game on Windows.
@@ -32,9 +32,17 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
           @if (session.paused()) {
             <span>Controle pausado. Aguardando a janela do anfitrião.</span>
           } @else {
-            <span class="hint">{{ session.windowControl() ? 'Clique no vídeo para usar mouse e teclado' : 'Setas ou WASD · Z X C V' }}</span>
+            @if (session.windowControl() && session.mouseLocked()) {
+              <span>Mouse capturado · Esc solta o mouse</span>
+            } @else if (session.windowControl()) {
+              @if (mouseError()) { <span role="status">{{ mouseError() }}</span> }
+              <button (click)="captureMouse.emit()">Capturar mouse</button>
+              <button (click)="sendEscape.emit()">Enviar Esc ao jogo</button>
+            } @else {
+              <span class="hint">Setas ou WASD · Z X C V</span>
+            }
           }
-          <button (click)="session.stop()">Devolver <kbd>Esc</kbd></button>
+          <button (click)="session.stop()">Devolver controle</button>
         }
       }
     </div>
@@ -60,6 +68,9 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
 export class GamePadComponent implements OnDestroy {
   readonly game = input.required<GameSession>();
   readonly videoAvailable = input.required<boolean>();
+  readonly mouseError = input('');
+  readonly captureMouse = output<void>();
+  readonly sendEscape = output<void>();
   readonly groups = [[0, 1, 2, 3], [7, 6, 4, 5]];
   readonly captions = ['↑', '←', '↓', '→', 'Z', 'X', 'C', 'V'];
   readonly labels = ['Cima', 'Esquerda', 'Baixo', 'Direita', 'Z', 'X', 'C', 'V'];
@@ -119,7 +130,7 @@ export class GamePadComponent implements OnDestroy {
   @HostListener('window:keydown', ['$event'])
   keyDown(event: KeyboardEvent): void {
     if (this.game().phase() !== 'playing') return;
-    if (event.code === 'Escape') {
+    if (event.code === 'Escape' && !this.game().windowControl()) {
       this.game().stop();
       return;
     }
