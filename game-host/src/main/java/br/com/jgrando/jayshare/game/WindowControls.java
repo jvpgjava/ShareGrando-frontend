@@ -27,6 +27,7 @@ final class WindowControls {
     public interface PointerApi extends StdCallLibrary {
         HWND WindowFromPoint(POINT.ByValue point);
         boolean ScreenToClient(HWND window, POINT point);
+        boolean SetCursorPos(int x, int y);
         Pointer SetThreadDpiAwarenessContext(Pointer context);
     }
 
@@ -48,17 +49,17 @@ final class WindowControls {
         // Capture coordinates refer to the visible frame. Clicks must still hit its client area.
         Pointer previousDpi = POINTER.SetThreadDpiAwarenessContext(Pointer.createConstant(-4));
         try {
-            var bounds = new RECT();
+            RECT bounds = new RECT();
             if (FRAME.DwmGetWindowAttribute(window, WINDOW_FRAME_BOUNDS, bounds, bounds.size()) != 0
                 && !WINDOWS.GetWindowRect(window, bounds)) return false;
             if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return false;
             int screenX = bounds.left + (int) ((long) (bounds.right - bounds.left - 1) * x / 10000);
             int screenY = bounds.top + (int) ((long) (bounds.bottom - bounds.top - 1) * y / 10000);
             if (!canPointAt(screenX, screenY)) return updateButtons(0);
-            if (!WINDOWS.SetCursorPos(screenX, screenY)) return false;
+            if (!POINTER.SetCursorPos(screenX, screenY)) return false;
             if (!updateButtons(buttons)) return false;
             if (scroll == 0) return true;
-            var cursor = new POINT();
+            POINT cursor = new POINT();
             return WINDOWS.GetCursorPos(cursor) && canPointAt(cursor.x, cursor.y)
                 && mouse(0x0800, scroll * 120);
         } finally {
@@ -70,8 +71,8 @@ final class WindowControls {
         if (!target.focused() || GameWindow.stopKeyPressed() || GameWindow.modifierHeld()) return false;
         HWND hit = POINTER.WindowFromPoint(new POINT.ByValue(x, y));
         if (hit == null || !window.equals(WINDOWS.GetAncestor(hit, ROOT_WINDOW))) return false;
-        var client = new RECT();
-        var point = new POINT(x, y);
+        RECT client = new RECT();
+        POINT point = new POINT(x, y);
         return WINDOWS.GetClientRect(window, client) && POINTER.ScreenToClient(window, point)
             && point.x >= client.left && point.x < client.right
             && point.y >= client.top && point.y < client.bottom;
@@ -83,7 +84,7 @@ final class WindowControls {
             if (((mouseButtons ^ buttons) & bit) == 0) continue;
             boolean down = (buttons & bit) != 0;
             if (down) {
-                var cursor = new POINT();
+                POINT cursor = new POINT();
                 if (!WINDOWS.GetCursorPos(cursor) || !canPointAt(cursor.x, cursor.y)) {
                     return false;
                 }
@@ -118,7 +119,7 @@ final class WindowControls {
 
     void release() {
         updateButtons(0);
-        for (int key : Set.copyOf(keys)) key(key, false);
+        for (int key : new HashSet<>(keys)) key(key, false);
     }
 
     private static boolean allowedKey(int key) {
@@ -127,7 +128,7 @@ final class WindowControls {
     }
 
     private static boolean keyboard(int virtualKey, int scan, int flags) {
-        var input = new INPUT();
+        INPUT input = new INPUT();
         input.type = new DWORD(INPUT.INPUT_KEYBOARD);
         input.input.setType(KEYBDINPUT.class);
         input.input.ki.wVk = new WORD(virtualKey);
@@ -138,7 +139,7 @@ final class WindowControls {
     }
 
     private static boolean mouse(int flags, int data) {
-        var input = new INPUT();
+        INPUT input = new INPUT();
         input.type = new DWORD(INPUT.INPUT_MOUSE);
         input.input.setType(MOUSEINPUT.class);
         input.input.mi.dwFlags = new DWORD(flags);

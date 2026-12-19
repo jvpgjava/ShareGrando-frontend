@@ -2,6 +2,7 @@ package br.com.jgrando.jayshare.game;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
@@ -44,35 +45,35 @@ public final class GamePanel extends JFrame {
             return;
         }
         SwingUtilities.invokeLater(() -> {
-            var panel = new GamePanel();
+            GamePanel panel = new GamePanel();
             panel.setVisible(true);
             new LocalBridge(panel).start();
         });
     }
 
     private GamePanel() {
-        super("Jayshare Game");
-        var content = new JPanel(new GridLayout(0, 1, 0, 9));
+        super("Jayshare Game 4.1");
+        JPanel content = new JPanel(new GridLayout(0, 1, 0, 9));
         content.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         content.setBackground(BACKGROUND);
-        var title = new JLabel("Modo game");
+        JLabel title = new JLabel("Modo game");
         title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
-        var help = new JLabel("Selecione a janela compartilhada. Pressione F8 para retomar.");
-        for (var label : new JLabel[] {title, help, guest, status}) {
+        JLabel help = new JLabel("Selecione a janela compartilhada. Pressione F8 para retomar.");
+        for (JLabel label : new JLabel[] {title, help, guest, status}) {
             label.putClientProperty("html.disable", true);
             label.setForeground(FOREGROUND);
         }
-        var selection = new JPanel(new BorderLayout(8, 0));
+        JPanel selection = new JPanel(new BorderLayout(8, 0));
         selection.setOpaque(false);
         windows.getAccessibleContext().setAccessibleName("Janela do jogo");
         selection.add(windows, BorderLayout.CENTER);
         selection.add(refresh, BorderLayout.EAST);
-        var actions = new JPanel(new GridLayout(1, 2, 8, 0));
+        JPanel actions = new JPanel(new GridLayout(1, 2, 8, 0));
         actions.setOpaque(false);
         actions.add(approve);
         actions.add(revoke);
 
-        for (var component : new java.awt.Component[] {title, help, guest, selection, status, actions}) {
+        for (Component component : new Component[] {title, help, guest, selection, status, actions}) {
             content.add(component);
         }
         setContentPane(content);
@@ -93,7 +94,7 @@ public final class GamePanel extends JFrame {
     }
 
     private static JButton button(String label) {
-        var button = new JButton(label);
+        JButton button = new JButton(label);
         button.setBackground(ACCENT);
         button.setForeground(FOREGROUND);
         return button;
@@ -145,8 +146,8 @@ public final class GamePanel extends JFrame {
     }
 
     private void approve() {
-        if (connection == null || !connection.isOpen() || target != null ||
-            !(windows.getSelectedItem() instanceof GameWindow game)) {
+        GameWindow game = (GameWindow) windows.getSelectedItem();
+        if (connection == null || !connection.isOpen() || target != null || game == null) {
             return;
         }
         target = game;
@@ -230,26 +231,27 @@ public final class GamePanel extends JFrame {
     private boolean applyCommand(byte[] data) {
         if (data.length == 1) return target.apply(Byte.toUnsignedInt(data[0]));
         if (windowControls == null || data.length == 0) return false;
-        return switch (data[0]) {
-            case 1 -> {
-                if (data.length != 7) yield false;
+        switch (data[0]) {
+            case 1:
+                if (data.length != 7) return false;
                 int x = unsignedShort(data, 1);
                 int y = unsignedShort(data, 3);
                 int buttons = Byte.toUnsignedInt(data[5]);
                 int scroll = data[6];
-                yield x <= 10000 && y <= 10000 && buttons <= 7 && scroll >= -3 && scroll <= 3
+                return x <= 10000 && y <= 10000 && buttons <= 7 && scroll >= -3 && scroll <= 3
                     && windowControls.pointer(x, y, buttons, scroll);
-            }
-            case 2 -> data.length == 3 && (data[2] == 0 || data[2] == 1)
-                && windowControls.key(Byte.toUnsignedInt(data[1]), data[2] == 1);
-            case 3 -> data.length == 3 && windowControls.text(unsignedShort(data, 1));
-            case 4 -> {
-                if (data.length != 2 || data[1] != 0) yield false;
+            case 2:
+                return data.length == 3 && (data[2] == 0 || data[2] == 1)
+                    && windowControls.key(Byte.toUnsignedInt(data[1]), data[2] == 1);
+            case 3:
+                return data.length == 3 && windowControls.text(unsignedShort(data, 1));
+            case 4:
+                if (data.length != 2 || data[1] != 0) return false;
                 releaseInputs();
-                yield true;
-            }
-            default -> false;
-        };
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static int unsignedShort(byte[] data, int offset) {

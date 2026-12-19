@@ -1,6 +1,7 @@
 package br.com.jgrando.jayshare.game;
 
 import com.sun.jna.Native;
+import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef.DWORD;
 import com.sun.jna.platform.win32.WinDef.HWND;
@@ -36,7 +37,7 @@ final class GameWindow {
 
     static List<GameWindow> list() {
         List<GameWindow> games = new ArrayList<>();
-        int ownPid = (int) ProcessHandle.current().pid();
+        int ownPid = Kernel32.INSTANCE.GetCurrentProcessId();
         WINDOWS.EnumWindows((window, ignored) -> {
             int pid = owner(window);
             if (pid != 0 && pid != ownPid && WINDOWS.IsWindowVisible(window)) {
@@ -52,7 +53,7 @@ final class GameWindow {
     }
 
     private static int owner(HWND window) {
-        var pid = new IntByReference();
+        IntByReference pid = new IntByReference();
         WINDOWS.GetWindowThreadProcessId(window, pid);
         return pid.getValue();
     }

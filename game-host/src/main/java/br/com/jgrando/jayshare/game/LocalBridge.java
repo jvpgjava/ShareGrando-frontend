@@ -1,12 +1,14 @@
 package br.com.jgrando.jayshare.game;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.InvocationTargetException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import javax.swing.SwingUtilities;
 import org.java_websocket.WebSocket;
 import org.java_websocket.drafts.Draft;
@@ -20,26 +22,15 @@ import org.java_websocket.server.WebSocketServer;
 final class LocalBridge extends WebSocketServer {
     private static final String HOST = "127.0.0.1";
     private static final int PORT = 17642;
-    private static final Set<String> ORIGINS = Set.of(
+    private static final List<String> ORIGINS = Arrays.asList(
         "https://jayshare.jgnx.com.br", "http://localhost:4200", "http://127.0.0.1:4200");
     private static final ObjectMapper JSON = new ObjectMapper();
     private final GamePanel panel;
 
-    private record Offer(String name, String id, String room, boolean windowControl) {
-        boolean valid() {
-            return name != null && !name.isBlank() && name.length() <= 60
-                && id != null && id.matches("[0-9A-F]{6}")
-                && room != null && room.matches("[0-9A-F]{10}");
-        }
-
-        String description() {
-            return "Sala " + room + " · #" + id + " · " + name.replaceAll("[\\p{C}\\p{Z}]", " ");
-        }
-    }
-
     LocalBridge(GamePanel panel) {
         super(new InetSocketAddress(HOST, PORT), 1,
-            List.of(new Draft_6455(List.of(), List.of(new Protocol("")), 1024)));
+            Collections.singletonList(new Draft_6455(
+                Collections.emptyList(), Collections.singletonList(new Protocol("")), 1024)));
         this.panel = panel;
     }
 
@@ -65,12 +56,24 @@ final class LocalBridge extends WebSocketServer {
     @Override
     public void onMessage(WebSocket socket, String message) {
         try {
-            Offer offer = JSON.readValue(message, Offer.class);
-            if (offer == null || !offer.valid()) {
+            JsonNode offer = JSON.readTree(message);
+            if (offer == null || !offer.isObject()) {
                 socket.close(1008);
                 return;
             }
-            onUi(socket, () -> panel.offer(socket, offer.description(), offer.windowControl()));
+            String name = offer.path("name").textValue();
+            String id = offer.path("id").textValue();
+            String room = offer.path("room").textValue();
+            JsonNode windowControl = offer.path("windowControl");
+            if (name == null || name.trim().isEmpty() || name.length() > 60
+                || id == null || !id.matches("[0-9A-F]{6}")
+                || room == null || !room.matches("[0-9A-F]{10}")
+                || !windowControl.isBoolean()) {
+                socket.close(1008);
+                return;
+            }
+            String description = "Sala " + room + " · #" + id + " · " + name.replaceAll("[\\p{C}\\p{Z}]", " ");
+            onUi(socket, () -> panel.offer(socket, description, windowControl.booleanValue()));
         } catch (JsonProcessingException exception) {
             socket.close(1008);
         }

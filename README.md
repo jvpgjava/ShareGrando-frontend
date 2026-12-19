@@ -13,7 +13,7 @@ A configuração Angular encaminha `/api` para `http://localhost:8080` pelo `pro
 ## Modo game
 
 1. Para desenvolvimento, rode `mvn -B -ntp -f game-host/pom.xml clean verify` com JDK 21 ou superior e copie `game-host/target/JayshareGame.jar` para `public/JayshareGame.jar` antes do build Angular. O Jenkins empacota o JAR no Linux com o mesmo Maven usado no backend.
-2. Marque **Modo game** ao criar a sala. Com Java 21 ou superior no PC Windows que transmite, baixe o app e execute `java -jar JayshareGame.jar`. Inicie o jogo em janela e compartilhe essa janela.
+2. Marque **Modo game** ao criar a sala. Com Java 8 ou superior no PC Windows que transmite, baixe o app e execute `java -jar JayshareGame.jar`. Confira **Jayshare Game 4.1** no título da janela do auxiliar. Inicie o jogo em janela e compartilhe essa janela.
 3. No outro dispositivo, o espectador clica em **Pedir controle**. Confira com ele o identificador de seis caracteres, clique em **Passar controle** e permita a conexão local se o navegador solicitar.
 4. No app atualizado, selecione a mesma janela, clique em **Liberar controle** e volte ao jogo. O convidado vê os botões quando o jogo estiver em primeiro plano. Apenas um espectador pode jogar por vez.
 5. Para retomar, pressione **F8** ou clique em **Retomar controle**. O espectador pode devolver com **Esc**. Ao trocar de janela, o app solta as teclas e pausa por até 20 segundos. Volte à janela escolhida para continuar.
