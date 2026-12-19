@@ -2,9 +2,11 @@ package br.com.jgrando.jayshare.game;
 
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.User32;
+import com.sun.jna.platform.win32.WinDef.DWORD;
 import com.sun.jna.platform.win32.WinDef.HWND;
-import com.sun.jna.platform.win32.WinDef.LPARAM;
-import com.sun.jna.platform.win32.WinDef.WPARAM;
+import com.sun.jna.platform.win32.WinDef.WORD;
+import com.sun.jna.platform.win32.WinUser.INPUT;
+import com.sun.jna.platform.win32.WinUser.KEYBDINPUT;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import java.util.ArrayList;
@@ -13,11 +15,11 @@ import java.util.List;
 
 final class GameWindow {
     private static final int[] KEYS = {0x26, 0x25, 0x28, 0x27, 'Z', 'X', 'C', 'V'};
+    private static final int[] MODIFIERS = {0x10, 0x11, 0x12, 0x5b, 0x5c};
     private static final User32 WINDOWS = User32.INSTANCE;
     private static final Keyboard KEYBOARD = Native.load("user32", Keyboard.class);
 
     public interface Keyboard extends StdCallLibrary {
-        boolean PostMessageW(HWND window, int message, WPARAM key, LPARAM flags);
         int MapVirtualKeyW(int key, int mode);
     }
 
@@ -59,13 +61,28 @@ final class GameWindow {
         return WINDOWS.GetAsyncKeyState(0x77) < 0; // F8
     }
 
+    static boolean modifierHeld() {
+        for (int key : MODIFIERS) {
+            if (WINDOWS.GetAsyncKeyState(key) < 0) return true;
+        }
+        return false;
+    }
+
     boolean focused() {
         return window.equals(WINDOWS.GetForegroundWindow()) && owner(window) == process;
     }
 
+    WindowControls windowControls() {
+        return new WindowControls(this, window);
+    }
+
     boolean apply(int mask) {
-        if (owner(window) != process || (mask != 0 && !focused())) {
+        if (mask != 0 && (!focused() || stopKeyPressed())) {
             return false;
+        }
+        if (modifierHeld()) {
+            // Avoid combining the host's modifiers with the guest's keys.
+            mask = 0;
         }
         for (int index = 0; index < KEYS.length; index++) {
             int bit = 1 << index;
@@ -73,16 +90,8 @@ final class GameWindow {
                 continue;
             }
             boolean down = (mask & bit) != 0;
-            int key = KEYS[index];
-            int flags = 1 | (KEYBOARD.MapVirtualKeyW(key, 0) << 16);
-            if (index < 4) {
-                flags |= 1 << 24;
-            }
-            if (!down) {
-                flags |= 0xc0000000;
-            }
-            boolean success = KEYBOARD.PostMessageW(window, down ? 0x100 : 0x101,
-                new WPARAM(key), new LPARAM(flags));
+            if (down && (!focused() || stopKeyPressed() || modifierHeld())) return false;
+            boolean success = sendKey(index, down);
             if (success) {
                 pressed ^= bit;
             } else if (down) {
@@ -90,6 +99,20 @@ final class GameWindow {
             }
         }
         return pressed == mask;
+    }
+
+    private static boolean sendKey(int index, boolean down) {
+        INPUT input = new INPUT();
+        input.type = new DWORD(INPUT.INPUT_KEYBOARD);
+        input.input.setType(KEYBDINPUT.class);
+        KEYBDINPUT key = input.input.ki;
+        key.wVk = new WORD(0);
+        key.wScan = new WORD(KEYBOARD.MapVirtualKeyW(KEYS[index], 0));
+        int flags = KEYBDINPUT.KEYEVENTF_SCANCODE;
+        if (index < 4) flags |= KEYBDINPUT.KEYEVENTF_EXTENDEDKEY;
+        if (!down) flags |= KEYBDINPUT.KEYEVENTF_KEYUP;
+        key.dwFlags = new DWORD(flags);
+        return WINDOWS.SendInput(new DWORD(1), new INPUT[] {input}, input.size()).intValue() == 1;
     }
 
     @Override

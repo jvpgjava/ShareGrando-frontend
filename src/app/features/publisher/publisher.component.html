@@ -29,8 +29,8 @@
         @if (gameMode) {
           <aside class="game-panel">
             <strong>Modo game</strong>
-            <p>Abra o app no Windows e compartilhe a janela do jogo. Quando alguém pedir o controle, você escolhe se aceita.</p>
-            <a href="/JayshareGame.jar" download>Baixar Jayshare Game para Windows</a>
+            <p>Abra o app no Windows e escolha <strong>Janela</strong> ao iniciar a captura para liberar mouse e teclado.</p>
+            <a href="/JayshareGame.jar?v=3" download>Baixar Jayshare Game para Windows</a>
             <p>Com Java 21 ou superior, abra o arquivo ou execute <code>java -jar JayshareGame.jar</code>.</p>
           </aside>
         }
@@ -91,14 +91,24 @@
               <p><bdi>{{ peer.name }}</bdi> · #{{ game.playerId }}</p>
               @switch (game.phase()) {
                 @case ('pending') {
-                  <p>Quer jogar com as setas e Z, X, C e V. Confira o código com seu amigo.</p>
+                  <p>{{ game.sharedWindow ? 'Pediu acesso ao mouse e teclado. Confirme a mesma janela no app.' : 'Pediu as teclas do jogo. Para liberar o mouse, compartilhe uma janela.' }}</p>
                   <div class="row">
                     <button class="btn primary" (click)="game.approve()">Passar controle</button>
                     <button class="btn" (click)="game.stop()">Recusar</button>
                   </div>
                 }
                 @case ('pairing') {
-                  <p>No Jayshare Game, selecione a janela e confirme. Depois volte ao jogo.</p>
+                  @switch (game.setup()) {
+                    @case ('connecting') {
+                      <p>Conectando ao Jayshare Game. Abra o app neste PC e permita o acesso à rede local se o navegador pedir.</p>
+                    }
+                    @case ('offered') {
+                      <p>No Jayshare Game, escolha a janela do jogo e clique em <b>Liberar controle</b>.</p>
+                    }
+                    @case ('approved') {
+                      <p>Autorizado. Volte à janela escolhida para seu amigo começar a jogar.</p>
+                    }
+                  }
                   <button class="btn" (click)="game.stop()">Cancelar</button>
                 }
                 @case ('playing') {
@@ -108,7 +118,7 @@
               }
             } @else {
               <p>{{ game.notice() || 'Seus espectadores podem pedir o controle. Você decide quem joga.' }}</p>
-              <a href="/JayshareGame.jar" download>Baixar Jayshare Game para Windows</a>
+              <a href="/JayshareGame.jar?v=3" download>Baixar versão atual do Jayshare Game</a>
             }
           </section>
         } @else {

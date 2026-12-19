@@ -13,8 +13,28 @@ interface Peer {
 }
 
 type Phase = 'idle' | 'pending' | 'pairing' | 'playing';
-type Message = { type: 'request' | 'grant' | 'stop' | 'ack'; request: string }
+export type WindowInput =
+  | { kind: 'pointer'; x: number; y: number; buttons: number; scroll: number }
+  | { kind: 'key'; key: number; down: boolean }
+  | { kind: 'text'; char: number };
+
+type Message = { type: 'request' | 'preparing' | 'stop' | 'ack'; request: string }
+  | { type: 'grant'; request: string; windowControl: boolean }
+  | { type: 'window'; request: string; seq: number; input: WindowInput }
   | { type: 'state'; request: string; seq: number; buttons: number };
+
+function inRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function windowPacket(input: WindowInput): Uint8Array {
+  if (input.kind === 'pointer') {
+    return Uint8Array.of(1, input.x >> 8, input.x, input.y >> 8, input.y, input.buttons, input.scroll);
+  }
+  return input.kind === 'key'
+    ? Uint8Array.of(2, input.key, Number(input.down))
+    : Uint8Array.of(3, input.char >> 8, input.char);
+}
 
 function decode(payload: Uint8Array): Message | null {
   if (payload.length > 256) return null;
@@ -25,7 +45,19 @@ function decode(payload: Uint8Array): Message | null {
       return Number.isSafeInteger(msg.seq) && msg.seq > 0 &&
         Number.isInteger(msg.buttons) && msg.buttons >= 0 && msg.buttons <= 255 ? msg : null;
     }
-    return ['request', 'grant', 'stop', 'ack'].includes(msg.type) ? msg : null;
+    if (msg.type === 'window') {
+      const command = msg.input;
+      if (!Number.isSafeInteger(msg.seq) || msg.seq <= 0) return null;
+      if (command?.kind === 'pointer' && inRange(command.x, 0, 10000) &&
+          inRange(command.y, 0, 10000) && inRange(command.buttons, 0, 7) &&
+          inRange(command.scroll, -3, 3)) return msg;
+      if (command?.kind === 'key' && inRange(command.key, 0, 255) &&
+          typeof command.down === 'boolean') return msg;
+      if (command?.kind === 'text' && inRange(command.char, 32, 65533)) return msg;
+      return null;
+    }
+    if (msg.type === 'grant') return { ...msg, windowControl: msg.windowControl === true };
+    return ['request', 'preparing', 'stop', 'ack'].includes(msg.type) ? msg : null;
   } catch {
     return null;
   }
@@ -36,6 +68,8 @@ export class GameSession {
   readonly peer = signal<Peer | null>(null);
   readonly notice = signal('');
   readonly buttons = signal(0);
+  readonly setup = signal<'connecting' | 'offered' | 'approved'>('connecting');
+  readonly windowControl = signal(false);
   private bridge?: WebSocket;
   private timeout?: number;
   private heartbeat?: number;
@@ -43,7 +77,11 @@ export class GameSession {
   private lastAck = 0;
   private lastPacket = 0;
 
-  constructor(private readonly room: Room, readonly host: boolean) {
+  constructor(
+    private readonly room: Room,
+    readonly host: boolean,
+    readonly sharedWindow = false,
+  ) {
     room.on(RoomEvent.DataReceived, this.receive);
     room.on(RoomEvent.ParticipantDisconnected, this.departed);
     room.on(RoomEvent.Reconnecting, this.interrupted);
@@ -67,31 +105,59 @@ export class GameSession {
     this.peer.set(peer);
     this.phase.set('pending');
     this.notice.set('');
-    this.timeout = window.setTimeout(() => this.stop('O pedido expirou.'), 60000);
+    this.expireAfter(60000, 'O pedido expirou.');
+  }
+
+  private expireAfter(ms: number, notice: string): void {
+    window.clearTimeout(this.timeout);
+    this.timeout = window.setTimeout(() => this.stop(notice), ms);
   }
 
   approve(): void {
     const peer = this.peer();
     if (!this.host || !peer || this.phase() !== 'pending') return;
     this.phase.set('pairing');
+    this.setup.set('connecting');
+    this.expireAfter(15000, 'Não conectou ao app. Abra a versão atual do Jayshare Game neste PC e permita o acesso à rede local.');
     try {
-      const bridge = new WebSocket('ws://127.0.0.1:17642/game');
+      const bridge = new WebSocket('ws://127.0.0.1:17642/game/v3');
       this.bridge = bridge;
       bridge.onopen = () => {
         if (this.bridge === bridge) {
-          bridge.send(JSON.stringify({ name: peer.name, id: this.playerId, room: this.room.name }));
+          bridge.send(JSON.stringify({
+            name: peer.name, id: this.playerId, room: this.room.name, windowControl: this.sharedWindow,
+          }));
         }
       };
       bridge.onmessage = (event) => {
-        if (this.bridge !== bridge || event.data !== 'ready' || this.phase() !== 'pairing') return;
-        this.play();
-        this.send(peer, { type: 'grant', request: peer.request });
+        if (this.bridge !== bridge || this.phase() !== 'pairing') return;
+        if (event.data === 'offered' && this.setup() === 'connecting') {
+          this.setup.set('offered');
+          this.expireAfter(60000, 'O pedido expirou. Selecione e confirme a janela no Jayshare Game.');
+          this.send(peer, { type: 'preparing', request: peer.request });
+        } else if (event.data === 'approved' && this.setup() === 'offered') {
+          this.setup.set('approved');
+        } else if (event.data === 'ready' && this.setup() === 'approved') {
+          this.play();
+          this.windowControl.set(this.sharedWindow);
+          this.send(peer, { type: 'grant', request: peer.request, windowControl: this.sharedWindow });
+        }
       };
-      bridge.onclose = () => {
+      bridge.onclose = (event) => {
         if (this.bridge !== bridge) return;
-        this.stop(this.phase() === 'pairing'
-          ? 'Abra o Jayshare Game no Windows e confirme o pedido no aplicativo.'
-          : 'Controle retomado. Seu amigo pode fazer outro pedido.');
+        if (event.code === 4001) {
+          this.stop('Controle retomado porque a janela do jogo saiu de foco.');
+        } else if (event.code === 4002) {
+          this.stop('O Windows bloqueou o comando. Abra o jogo sem executar como administrador.');
+        } else if (event.code === 4003) {
+          this.stop(this.phase() === 'playing'
+            ? 'O convidado parou de enviar comandos.'
+            : 'O jogo não ficou em primeiro plano a tempo.');
+        } else if (this.phase() === 'pairing' && this.setup() === 'connecting') {
+          this.stop('Abra a versão atual do Jayshare Game neste PC e permita o acesso à rede local no navegador.');
+        } else {
+          this.stop('O controle foi encerrado no aplicativo.');
+        }
       };
     } catch {
       this.stop('Permita a conexão local do Jayshare Game no navegador.');
@@ -123,19 +189,24 @@ export class GameSession {
     if (!peer || peer.identity !== sender.identity || peer.request !== msg.request) return;
     if (msg.type === 'stop') {
       this.stop(this.phase() === 'playing' ? 'Controle devolvido.' : 'Pedido encerrado.', false);
-    } else if (!this.host && msg.type === 'grant' && this.phase() === 'pending') {
+    } else if (!this.host && msg.type === 'preparing' && this.phase() === 'pending') {
+      this.phase.set('pairing');
+      this.expireAfter(65000, 'O anfitrião não abriu o jogo a tempo.');
+    } else if (!this.host && msg.type === 'grant' && this.phase() === 'pairing') {
+      this.windowControl.set(msg.windowControl);
       this.play();
     } else if (this.phase() === 'playing') {
       if (!this.host && msg.type === 'ack') this.lastPacket = performance.now();
-      if (this.host && msg.type === 'state' && msg.seq > this.seq &&
+      if (this.host && (msg.type === 'state' || (msg.type === 'window' && this.windowControl())) &&
+          msg.seq > this.seq &&
           this.bridge?.readyState === WebSocket.OPEN) {
         this.seq = msg.seq;
         this.lastPacket = performance.now();
-        if (this.bridge.bufferedAmount > 16) {
+        if (this.bridge.bufferedAmount > 256) {
           this.stop('O app do jogo parou de responder.');
           return;
         }
-        this.bridge.send(Uint8Array.of(msg.buttons));
+        this.bridge.send(msg.type === 'state' ? Uint8Array.of(msg.buttons) : windowPacket(msg.input));
         if (this.lastPacket - this.lastAck >= 500) {
           this.lastAck = this.lastPacket;
           this.send(peer, { type: 'ack', request: peer.request });
@@ -148,6 +219,7 @@ export class GameSession {
     window.clearTimeout(this.timeout);
     this.phase.set('playing');
     this.seq = 0;
+    this.lastAck = 0;
     this.lastPacket = performance.now();
     this.heartbeat = window.setInterval(() => {
       if (performance.now() - this.lastPacket > 3000) {
@@ -163,6 +235,12 @@ export class GameSession {
     if (this.host || this.phase() !== 'playing' || this.buttons() === buttons) return;
     this.buttons.set(buttons);
     this.sendButtons();
+  }
+
+  sendWindowInput(input: WindowInput): void {
+    const peer = this.peer();
+    if (this.host || !peer || this.phase() !== 'playing' || !this.windowControl()) return;
+    this.send(peer, { type: 'window', request: peer.request, seq: ++this.seq, input });
   }
 
   private sendButtons(): void {
@@ -188,6 +266,7 @@ export class GameSession {
     window.clearTimeout(this.timeout);
     window.clearInterval(this.heartbeat);
     this.buttons.set(0);
+    this.windowControl.set(false);
     this.bridge?.close();
     this.bridge = undefined;
     if (peer && notify) this.send(peer, { type: 'stop', request: peer.request });

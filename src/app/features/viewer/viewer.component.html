@@ -53,8 +53,12 @@
       </form>
     </section>
   } @else {
-    <section class="player" #player>
-      <video #video autoplay playsinline></video>
+    <section class="player" [class.window-mode]="lk.game()?.windowControl()" #player>
+      <video #video autoplay playsinline
+        [jayWindowControl]="lk.game()"
+        [attr.tabindex]="lk.game()?.windowControl() ? 0 : null"
+        [attr.aria-label]="lk.game()?.windowControl() ? 'Janela controlável. Esc para devolver.' : null"
+      ></video>
       <div #audioHost class="audio-host" aria-label="Áudio da transmissão"></div>
       @if (!lk.hasVideo()) {
         <div class="center wait">
@@ -108,7 +112,7 @@
       }
       @if (lk.game(); as game) {
         @if (lk.hasVideo() && lk.connectionState() === 'connected') {
-          <jay-game-pad [game]="game" />
+          <jay-game-pad [class.window-mode]="game.windowControl()" [game]="game" />
         }
       }
     </section>

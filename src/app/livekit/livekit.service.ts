@@ -130,8 +130,6 @@ export class LivekitService {
     if (!publication) {
       throw new Error('O navegador não iniciou a captura de tela.');
     }
-    if (options.gameMode && this.room === room) this.game.set(new GameSession(room, true));
-
     const tracks = room.localParticipant.getTrackPublications();
 
     this.hasVideo.set(tracks.some((track) => track.source === 'screen_share' && track.track));
@@ -141,6 +139,11 @@ export class LivekitService {
     const media = (
       publication.track as unknown as { mediaStreamTrack?: MediaStreamTrack } | undefined
     )?.mediaStreamTrack;
+
+    if (options.gameMode && this.room === room) {
+      const settings = media?.getSettings();
+      this.game.set(new GameSession(room, true, settings?.displaySurface === 'window'));
+    }
 
     if (media) {
       this.screenStopped = () => {

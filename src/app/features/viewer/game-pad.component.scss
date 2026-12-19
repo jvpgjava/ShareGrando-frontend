@@ -3,6 +3,16 @@
   inset: 0;
   pointer-events: none;
 }
+:host(.window-mode) {
+  position: static;
+  grid-row: 2;
+  justify-self: stretch;
+}
+:host(.window-mode) .turn {
+  position: static;
+  max-width: none;
+  padding: 4px 8px;
+}
 .turn {
   pointer-events: auto;
   position: absolute;

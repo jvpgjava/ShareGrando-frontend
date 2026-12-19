@@ -25,7 +25,7 @@ final class LocalBridge extends WebSocketServer {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final GamePanel panel;
 
-    private record Offer(String name, String id, String room) {
+    private record Offer(String name, String id, String room, boolean windowControl) {
         boolean valid() {
             return name != null && !name.isBlank() && name.length() <= 60
                 && id != null && id.matches("[0-9A-F]{6}")
@@ -49,7 +49,7 @@ final class LocalBridge extends WebSocketServer {
     ) throws InvalidDataException {
         if (!ORIGINS.contains(request.getFieldValue("Origin"))
             || !request.getFieldValue("Host").equals(HOST + ":" + PORT)
-            || !request.getResourceDescriptor().equals("/game")) {
+            || !request.getResourceDescriptor().equals("/game/v3")) {
             throw new InvalidDataException(1008, "Origem inválida");
         }
         return super.onWebsocketHandshakeReceivedAsServer(socket, draft, request);
@@ -70,7 +70,7 @@ final class LocalBridge extends WebSocketServer {
                 socket.close(1008);
                 return;
             }
-            onUi(socket, () -> panel.offer(socket, offer.description()));
+            onUi(socket, () -> panel.offer(socket, offer.description(), offer.windowControl()));
         } catch (JsonProcessingException exception) {
             socket.close(1008);
         }
@@ -78,12 +78,9 @@ final class LocalBridge extends WebSocketServer {
 
     @Override
     public void onMessage(WebSocket socket, ByteBuffer message) {
-        if (message.remaining() != 1) {
-            socket.close(1008);
-            return;
-        }
-        int mask = Byte.toUnsignedInt(message.get());
-        onUi(socket, () -> panel.receive(socket, mask));
+        byte[] data = new byte[message.remaining()];
+        message.get(data);
+        onUi(socket, () -> panel.receive(socket, data));
     }
 
     // Wait for acceptance or application of each update so packets cannot pile up on the UI thread.

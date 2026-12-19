@@ -17,9 +17,10 @@ import { ToastService } from '../../core/toast.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BrandFooterComponent } from '../../brand-footer.component';
 import { GamePadComponent } from './game-pad.component';
+import { WindowControlDirective } from './window-control.directive';
 @Component({
   standalone: true,
-  imports: [FormsModule, BrandFooterComponent, GamePadComponent],
+  imports: [FormsModule, BrandFooterComponent, GamePadComponent, WindowControlDirective],
   templateUrl: './viewer.component.html',
   styleUrls: ['./viewer.component.scss'],
 })

@@ -96,6 +96,26 @@
   height: 100%;
   object-fit: contain;
 }
+.player video[tabindex='0'] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.player video:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.player.window-mode {
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+}
+.player.window-mode .controls {
+  grid-row: 3;
+  position: static;
+  opacity: 1;
+  width: 100%;
+}
+.player.window-mode .state {
+  display: none;
+}
 .audio-host {
   display: none;
 }

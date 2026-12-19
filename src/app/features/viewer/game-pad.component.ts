@@ -22,13 +22,17 @@ const padButtons = [12, 14, 13, 15, 0, 1, 2, 3];
           <span>Pedido #{{ session.playerId }} · Aguardando</span>
           <button (click)="session.stop()">Cancelar</button>
         }
+        @case ('pairing') {
+          <span>O anfitrião está preparando o jogo</span>
+          <button (click)="session.stop()">Cancelar</button>
+        }
         @case ('playing') {
-          <span class="hint">Setas ou WASD · Z X C V</span>
+          <span class="hint">{{ session.windowControl() ? 'Clique no vídeo para usar mouse e teclado' : 'Setas ou WASD · Z X C V' }}</span>
           <button (click)="session.stop()">Devolver <kbd>Esc</kbd></button>
         }
       }
     </div>
-    @if (session.phase() === 'playing') {
+    @if (session.phase() === 'playing' && !session.windowControl()) {
       <div class="pads">
         @for (group of groups; track group) {
           <div class="pad">
@@ -110,6 +114,7 @@ export class GamePadComponent implements OnDestroy {
       this.game().stop();
       return;
     }
+    if (this.game().windowControl()) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLSelectElement) return;
     const key = Math.max(keys.indexOf(event.code), aliases.indexOf(event.code));
@@ -134,7 +139,7 @@ export class GamePadComponent implements OnDestroy {
 
   @HostListener('window:blur')
   onBlur(): void {
-    if (this.game().phase() !== 'idle') this.game().stop('Controle devolvido ao sair da janela.');
+    if (this.game().phase() === 'playing') this.game().stop('Controle devolvido ao sair da janela.');
   }
 
   ngOnDestroy(): void {

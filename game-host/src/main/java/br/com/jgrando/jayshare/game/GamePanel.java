@@ -30,6 +30,8 @@ public final class GamePanel extends JFrame {
     private final Timer timer = new Timer(40, event -> checkTurn());
 
     private GameWindow target;
+    private WindowControls windowControls;
+    private boolean windowRequested;
     private WebSocket connection;
     private boolean playing;
     private boolean ready;
@@ -54,7 +56,7 @@ public final class GamePanel extends JFrame {
         content.setBackground(BACKGROUND);
         var title = new JLabel("Modo game");
         title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
-        var help = new JLabel("Setas e Z, X, C, V na janela escolhida. Pressione F8 para retomar.");
+        var help = new JLabel("Selecione a janela compartilhada. Pressione F8 para retomar.");
         for (var label : new JLabel[] {title, help, guest, status}) {
             label.putClientProperty("html.disable", true);
             label.setForeground(FOREGROUND);
@@ -124,26 +126,33 @@ public final class GamePanel extends JFrame {
         status.setText("Não foi possível abrir a porta local. Confira se o app já está aberto.");
     }
 
-    void offer(WebSocket socket, String description) {
+    void offer(WebSocket socket, String description, boolean windowControl) {
         if (connection != null) {
             socket.close(1008);
             return;
         }
         connection = socket;
+        windowRequested = windowControl;
+        loadWindows();
         guest.setText(description);
-        status.setText("Confira o código do jogador e selecione a janela do jogo.");
+        status.setText(windowControl ? "Mouse e teclado. Confirme a mesma janela da captura."
+            : "Teclas do jogo. Confira o código do jogador e a janela.");
         lastPacket = System.nanoTime();
         timer.start();
         updateButtons();
+        connection.send("offered");
     }
 
     private void approve() {
-        if (connection == null || target != null) {
+        if (connection == null || !connection.isOpen() || target != null ||
+            !(windows.getSelectedItem() instanceof GameWindow game)) {
             return;
         }
-        target = (GameWindow) windows.getSelectedItem();
+        target = game;
+        if (windowRequested) windowControls = game.windowControls();
         status.setText("Volte à janela do jogo para iniciar o controle.");
         updateButtons();
+        connection.send("approved");
     }
 
     private void checkTurn() {
@@ -154,27 +163,66 @@ public final class GamePanel extends JFrame {
         long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastPacket);
         if (!playing) {
             if (elapsed >= 60000) {
-                reset();
+                reset(4003, "O pedido expirou. Peça o controle novamente.");
             } else if (target != null && target.focused()) {
                 playing = true;
                 lastPacket = System.nanoTime();
                 status.setText("Controle compartilhado. Pressione F8 para retomar.");
                 connection.send("ready");
             }
-        } else if (!target.focused() || elapsed >= 2000) {
-            reset();
+        } else if (!target.focused()) {
+            reset(4001, "A janela do jogo saiu de foco. Controle retomado.");
+        } else if (elapsed >= 2000) {
+            reset(4003, "O convidado parou de enviar comandos.");
         } else if (elapsed >= 400) {
             target.apply(0);
+            if (windowControls != null) windowControls.release();
         }
     }
 
-    void receive(WebSocket socket, int mask) {
-        if (socket != connection || !playing || !target.focused() || !target.apply(mask)) {
+    void receive(WebSocket socket, byte[] data) {
+        if (socket != connection || !playing) {
             socket.close(1008);
             if (socket == connection) reset();
             return;
         }
+        if (GameWindow.stopKeyPressed()) {
+            reset();
+            return;
+        }
+        if (!target.focused()) {
+            reset(4001, "A janela do jogo saiu de foco. Controle retomado.");
+            return;
+        }
+        if (!applyCommand(data)) {
+            reset(4002, "O Windows bloqueou a tecla. Verifique a janela e as permissões do jogo.");
+            return;
+        }
         lastPacket = System.nanoTime();
+    }
+
+    private boolean applyCommand(byte[] data) {
+        if (data.length == 1) return target.apply(Byte.toUnsignedInt(data[0]));
+        if (windowControls == null || data.length == 0) return false;
+        return switch (data[0]) {
+            case 1 -> {
+                if (data.length != 7) yield false;
+                int x = unsignedShort(data, 1);
+                int y = unsignedShort(data, 3);
+                int buttons = Byte.toUnsignedInt(data[5]);
+                int scroll = data[6];
+                yield x <= 10000 && y <= 10000 && buttons <= 7 && scroll >= -3 && scroll <= 3
+                    && windowControls.pointer(x, y, buttons, scroll);
+            }
+            case 2 -> data.length == 3 && (data[2] == 0 || data[2] == 1)
+                && windowControls.key(Byte.toUnsignedInt(data[1]), data[2] == 1);
+            case 3 -> data.length == 3 && windowControls.text(unsignedShort(data, 1));
+            default -> false;
+        };
+    }
+
+    private static int unsignedShort(byte[] data, int offset) {
+        return Byte.toUnsignedInt(data[offset]) * 256 + Byte.toUnsignedInt(data[offset + 1]);
     }
 
     void disconnect(WebSocket socket) {
@@ -184,19 +232,25 @@ public final class GamePanel extends JFrame {
     }
 
     private void reset() {
+        reset(1000, ready ? "Na sala, clique em Passar controle para conectar." : "Conectando…");
+    }
+
+    private void reset(int closeCode, String message) {
         timer.stop();
+        if (windowControls != null) windowControls.release();
+        windowControls = null;
         if (target != null) {
             target.apply(0);
         }
         if (connection != null) {
-            connection.close();
+            connection.close(closeCode);
         }
         connection = null;
         target = null;
         playing = false;
         windows.setSelectedIndex(-1);
         guest.setText("Aguardando um pedido de controle");
-        status.setText(ready ? "Na sala, clique em Passar controle para conectar." : "Conectando…");
+        status.setText(message);
         updateButtons();
     }
 }
